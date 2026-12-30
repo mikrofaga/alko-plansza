@@ -102,7 +102,8 @@ try{me=sessionStorage.getItem("ap_tab")||me;sessionStorage.setItem("ap_tab",me)}
 store.set("ap_me",me);
 let isHost=false,code="",net=null,seen=new Map(),lastHeard=0,joinStart=0,S=null,view=null,myName=store.get("ap_name")||"",online=false;
 /* darmowy publiczny serwer, przez który rozmawiają telefony */
-const BROKER=window.BROKER||"wss://broker.emqx.io:8084/mqtt", PREFIX="alkoplansza-v2/";
+const BROKERS=window.BROKERS||["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"], PREFIX="alkoplansza-v3/";
+const got=new Set();let seq=Date.now(),lastSeq=0;
 /* własne karty: zapisane w tej przeglądarce */
 const KINDS={never:{name:"Never Have I Ever",start:"Nigdy przenigdy nie "},who:{name:"Wybierz kogoś, kto…",start:"Wybierz kogoś, kto "}};
 const myCards=()=>{const c=store.get("ap_cards")||{};return{never:c.never||[],who:c.who||[]}};
@@ -208,7 +209,7 @@ function viewFor(id){ /* każdy dostaje tylko to, co może widzieć */
  return v;
 }
 const topic=x=>PREFIX+code+"/"+x;
-function post(t,msg){if(net&&net.connected)net.publish(topic(t),JSON.stringify(msg),{qos:1})}
+function post(t,msg){if(net&&net.connected)net.publish(topic(t),JSON.stringify({...msg,mid:uid(),seq:++seq}))}
 function send(id,msg){if(id===me){if(msg.type==="error")toast(msg.msg);return}post("p/"+id,msg)}
 function sendState(id){send(id,{type:"state",S:viewFor(id)})}
 function publish(){store.set("ap_host",{code,S,t:Date.now(),me});S.players.forEach(p=>{if(!p.local&&p.id!==me)sendState(p.id)});view=viewFor(me);render()}
@@ -226,20 +227,32 @@ function onHost(a){
 }
 function onGuest(m){
  lastHeard=Date.now();
- if(m.type==="state"){if(!online||JSON.stringify(m.S)!==JSON.stringify(view)){online=true;view=m.S;render()}}
+ if(m.type==="state"){if(m.seq<lastSeq)return;lastSeq=m.seq;if(!online||JSON.stringify(m.S)!==JSON.stringify(view)){online=true;view=m.S;render()}}
  else if(m.type==="error"){toast(m.msg);if(!view)leave()}
  else if(m.type==="gone"){leave();toast("Nie ma Cię już w tym pokoju. Dołącz ponownie.")}
 }
 /* gość: dopóki nie dostanie stanu, prosi o dołączenie; potem co chwilę sprawdza łączność */
 function hello(){post("host",view?{type:"ping",me}:{type:"join",me,name:myName,cards:myCards()})}
-function closeNet(){if(!net)return;net.removeAllListeners();net.on("error",()=>{});net.end(true);net=null}
+/* łączymy się z kilkoma serwerami naraz i wysyłamy przez wszystkie; powtórki odrzucamy po numerze wiadomości */
+function closeNet(){if(!net)return;net.end();net=null}
 function openNet(){
  closeNet();
- net=mqtt.connect(BROKER,{clientId:"ap_"+uid(),keepalive:20,reconnectPeriod:2000,connectTimeout:8000});
- net.on("connect",()=>net.subscribe(topic(isHost?"host":"p/"+me),{qos:1},err=>{if(err)return;if(isHost){online=true;publish()}else{hello();render()}}));
- net.on("message",(t,buf)=>{let m;try{m=JSON.parse(buf.toString())}catch(e){return}if(m&&typeof m==="object")(isHost?onHost:onGuest)(m)});
- net.on("close",()=>{if(online){online=false;render()}});
- net.on("error",()=>{});
+ const all=BROKERS.map(url=>mqtt.connect(url,{clientId:"ap_"+uid(),keepalive:20,reconnectPeriod:3000,connectTimeout:8000}));
+ const me_=net={
+  get count(){return all.filter(c=>c.connected).length},
+  get connected(){return this.count>0},
+  publish(t,m){all.forEach(c=>{if(c.connected)c.publish(t,m,{qos:1})})},
+  end(){all.forEach(c=>{c.removeAllListeners();c.on("error",()=>{});c.end(true)})}
+ };
+ all.forEach(c=>{
+  c.on("connect",()=>c.subscribe(topic(isHost?"host":"p/"+me),{qos:1},err=>{if(err||net!==me_)return;if(isHost){online=true;publish()}else{hello();render()}}));
+  c.on("message",(t,buf)=>{let m;try{m=JSON.parse(buf.toString())}catch(e){return}
+   if(!m||typeof m!=="object"||got.has(m.mid))return;
+   got.add(m.mid);if(got.size>500)got.delete(got.values().next().value);
+   (isHost?onHost:onGuest)(m)});
+  c.on("close",()=>{if(net!==me_)return;if(!me_.connected)online=false;render()});
+  c.on("error",()=>{});
+ });
 }
 function leave(){closeNet();code="";view=null;online=false;render()}
 function host(saved){
@@ -248,7 +261,7 @@ function host(saved){
  if(!saved)addPlayer(me,myName,false);
  location.hash=code;openNet();publish();
 }
-function join(c){code=c;isHost=false;view=null;joinStart=Date.now();location.hash=code;openNet();render()}
+function join(c){lastSeq=0;code=c;isHost=false;view=null;joinStart=Date.now();location.hash=code;openNet();render()}
 setInterval(()=>{
  if(!code||isHost||!net)return;
  hello();
@@ -268,7 +281,7 @@ function home(){
  return `<div class="box"><label for="name">Twoje imię</label><input id="name" maxlength="14" value="${esc(myName)}">
  <label for="code">Kod pokoju (jeśli dołączasz)</label><input id="code" maxlength="4" autocapitalize="characters" value="${esc(h)}">
  <button class="main" id="join">Dołącz do gry</button><button class="main" id="host" style="background:#fff">Załóż nowy pokój</button>
- ${resume?`<button class="main" id="resume">Wróć do mojego pokoju ${esc(saved.code)}</button>`:""}${links()}<p class="mut">Wersja 4</p></div>`;
+ ${resume?`<button class="main" id="resume">Wróć do mojego pokoju ${esc(saved.code)}</button>`:""}${links()}<p class="mut">Wersja 5</p></div>`;
 }
 let screen="",kind="never",pv="list";
 const links=()=>`<button class="main plain" data-go="cards">✍️ Moje karty</button><button class="main plain" data-go="preview">🗺️ Podgląd planszy</button>`;
@@ -335,6 +348,7 @@ function render(){
   if(!isHost&&!online)h=`<div class="box">⚠️ Utracono połączenie, łączę ponownie… Gospodarz musi mieć otwartą grę.</div>`+h;
   app.innerHTML=h;drawBoard(v);
  }
+ if(net)app.insertAdjacentHTML("beforeend",`<p class="mut">Pokój ${esc(code)} · serwery: ${net.count}/${BROKERS.length} · wersja 5</p>`);
  for(const id in typed){const i=document.getElementById(id);if(i&&i.tagName==="INPUT")i.value=typed[id]}
  if(focus&&document.getElementById(focus)&&focus!=="die")document.getElementById(focus).focus();
 }
