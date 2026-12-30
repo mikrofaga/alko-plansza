@@ -29,6 +29,11 @@ input{width:100%;margin:4px 0}
 .cell.here{outline:3px solid var(--blue);z-index:1}
 .cell .tok{position:absolute;inset:-3px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;pointer-events:none}
 .cell .tok .dot{width:13px;height:13px;font-size:8px;margin:-1px}
+button.plain{background:#fff;font-size:16px}
+button.choice{display:block;width:100%;text-align:left;margin-top:8px}
+.item{flex-wrap:nowrap;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ddd}
+.item>span:not(.chip){flex:1;min-width:0;overflow-wrap:anywhere}
+.chip{width:36px;height:36px;flex:none;border:1.5px solid var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:12px;border-radius:10px;text-align:center;z-index:5}
 </style>
 </head>
@@ -39,7 +44,7 @@ input{width:100%;margin:4px 0}
 <div id="boardwrap" hidden><div id="board"></div><p class="mut" id="cellinfo">Dotknij pola, żeby zobaczyć, co to.</p></div>
 </main>
 <div id="toast" hidden></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 "use strict";
 /* ===================== TU EDYTUJESZ KARTY ===================== */
@@ -73,15 +78,15 @@ const K=(t,d)=>"task|"+t+"|"+d;
 const BOARD=[
 "start","safe","shot","coin","toast","dance","never",K("Wybierz partnera do picia","Od teraz pijecie razem."),"vote","move:7|Idziesz 7 do przodu|","five","who","lies",K("Niebieska karta","Pijesz z partnerem."),D("Zielone i niebieskie oczy piją","Kto ma zielone lub niebieskie oczy, pije."),"three",D("Osoba po Twojej prawej pije"),"fmk","rule","duo",
 "charades",K("Ręce do góry","Ostatnia osoba z rękami w górze pije."),"back","never",K("Król ciszy","Nie odzywasz się do następnej kolejki. Złamiesz, pijesz."),"shot",D("Najstarszy pije"),K("Jeśli grasz na instrumencie","Pijesz (albo zagraj)."),"toast","who","pit","reverse",
-"rule","never",D("Dziewczyny piją"),"yoga",D("Jeśli masz kota","Kociarze piją (albo jedzą żelkę)."),"coin",D("Pierwsze powiadomienie pije","Czyj telefon pierwszy zabrzęczy, pije."),"who","again",D("Jeśli jeździsz Alfą","Właściciele Alfy piją."),"fwd","vote","lies","stare",D("Jeśli pracowałeś/aś w Danii"),"five","photo","never","back","three","fmk",K("Zeruj, zeruj, zeruj","Dopij do dna (napój wybierasz Ty)."),
+"rule","never",D("Dziewczyny piją"),"yoga",D("Jeśli masz kota Żelkę","Pijesz, jeśli masz kota Żelkę."),"coin",D("Pierwsze powiadomienie pije","Czyj telefon pierwszy zabrzęczy, pije."),"who","again",D("Jeśli jeździsz Alfą","Właściciele Alfy piją."),"fwd","vote","lies","stare",D("Jeśli pracowałeś/aś w Danii"),"five","photo","never","back","three","fmk",K("Zeruj, zeruj, zeruj","Dopij do dna (napój wybierasz Ty)."),
 K("Ręce w dół","Ostatnia osoba z rękami pod stołem pije."),D("Jeśli nie jesz glutenu"),"pit","never","rule","shot","fwd","toast",D("Jeśli nie jesz warzyw"),"who",D("Następne urodziny","Kto ma najbliżej urodziny, pije."),"charades",
-K("Śmieszne pole","Opowiedz żart."),"five",D("Kto najczęściej się spóźnia, pije"),"lies","karaoke","who",K("Spróbuj się nie zaśmiać","Grupa Cię rozśmiesza przez 30 sekund."),"recite","yoga",K("Sehr gut!","Do następnej kolejki mówisz po niemiecku."),"dance","reverse",D("Najmłodszy pije"),D("Jeśli masz korbę po lampce wina"),K("Ostatnia wiadomość","Przeczytaj na głos ostatnią wiadomość albo pij."),"never","swap","pit","vote",
-K("Podłoga to lawa","Ostatnia osoba z nogami na ziemi pije."),"again",K("Po studencku","Powiedz coś po studencku."),"five","coin","who",K("Zamiana outfitów","Zamień się z kimś częścią stroju."),K("Whisper challenge","Odczytaj słowa z ruchu warg."),"charades","three","fwd",
-"shot",K("Jaka to melodia?","Zanuć, reszta zgaduje."),"never",D("Piją okularnicy"),D("Wszyscy oprócz Ciebie piją"),"fmk","rule",K("Zakaz sikania","Do następnej kolejki bez toalety (w nagłej potrzebie wypij łyk i idź)."),"recite","toast",K("Historia przeglądarki","Pokaż komuś historię albo pij."),"safe",K("„Cześć” w 5 językach","Nie dasz rady, pijesz."),"back","who","reverse",K("Data urodzin","Osoba po prawej podaje Twoją datę urodzin. Pomyli się, pije."),"duo",
-"yoga","vote",K("Gorzko, gorzko","Wybierz parę do toastu."),K("Ciekawe pole","Opowiedz ciekawostkę."),"again","five","swap","never","pit",
+D("Fani Manchesteru United","Jeśli jesteś fanem Manchesteru United, pijesz."),K("Śmieszne pole","Opowiedz żart."),"five",D("Kto najczęściej się spóźnia, pije"),"lies","karaoke","who",K("Spróbuj się nie zaśmiać","Grupa Cię rozśmiesza przez 30 sekund."),"recite","yoga",D("Posiadacz drukarki 3D","Jeśli jesteś dumnym posiadaczem drukarki 3D, pijesz."),"dance","reverse",D("Najmłodszy pije"),D("Jeśli masz korbę po lampce wina"),K("Ostatnia wiadomość","Przeczytaj na głos ostatnią wiadomość albo pij."),"never","swap","pit","vote",
+K("Podłoga to lawa","Ostatnia osoba z nogami na ziemi pije."),"again",K("Po studencku","Powiedz coś po studencku."),"five","coin","who",D("Techno i sim sam som","Jeśli lubisz chodzić na techno i grać w sim sam som, pijesz."),K("Zamiana outfitów","Zamień się z kimś częścią stroju."),K("Whisper challenge","Odczytaj słowa z ruchu warg."),"charades","three","fwd",
+"shot",K("Jaka to melodia?","Zanuć, reszta zgaduje."),"never",D("Piją okularnicy"),D("Wszyscy oprócz Ciebie piją"),"fmk","rule",K("Zakaz sikania","Do następnej kolejki bez toalety (w nagłej potrzebie wypij łyk i idź)."),"recite","toast",D("Jeśli jesteś ruda","Jeśli jesteś ruda, pijesz."),K("Historia przeglądarki","Pokaż komuś historię albo pij."),"safe",K("„Cześć” w 5 językach","Nie dasz rady, pijesz."),"back","who","reverse",K("Data urodzin","Osoba po prawej podaje Twoją datę urodzin. Pomyli się, pije."),"duo",
+"yoga","vote",K("Gorzko, gorzko","Wybierz parę do toastu."),K("Podłoga to lawa","Ostatnia osoba z nogami na ziemi pije."),K("Ciekawe pole","Opowiedz ciekawostkę."),"again","five","swap","never","pit",
 K("Wybierz partnera do picia","Od teraz pijecie razem."),D("Osoba po Twojej lewej pije"),D("Największa stopa pije"),"fwd","backall|Wszyscy się cofają|Jeden rzut, wszyscy cofają się o tyle pól.","who","last|Najdalej od mety pije|",D("Najmniejsza stopa pije"),"charades","safe",K("Whisper challenge","Odczytaj słowa z ruchu warg."),"stare","lies","shot",K("Zakaz sikania","Do następnej kolejki bez toalety (w nagłej potrzebie wypij łyk i idź)."),"pit",
 "never",K("Zagraj coś","Wystukaj albo zagraj melodię."),K("Powiedz „Gibraltar”","Trzy razy, szybko."),K("Spraw komuś komplement","Wybierz osobę."),K("Jaka to melodia?","Zanuć, reszta zgaduje."),"yoga","back",
-"who","charades","photo","dance","five",K("Keep calm and drink","Spokojnie wypij łyk."),"toast",K("Selfie","Zrób selfie z miną wybraną przez grupę."),"never",K("Weź łyczka i powiedz, jak się czujesz","Szczerze."),"karaoke","again",K("Święto!","Shot! Pijesz za dzisiejszego świętego."),"meta"
+"who","charades","photo","dance","five",K("Keep calm and drink","Spokojnie wypij łyk."),"toast",K("Selfie","Zrób selfie z miną wybraną przez grupę."),"never",K("Po angielsku","Mówisz całą rundę po angielsku."),"karaoke","again",K("Święto!","Shot! Pijesz za dzisiejszego świętego."),"meta"
 ].map(s=>{const [type,title,desc]=s.split("|");const [t,n]=type.split(":");const d=T[t]||[];
  if(t==="start")return{t,title:"START",desc:"Powodzenia!"};if(t==="meta")return{t,title:"META",desc:"Koniec trasy!"};
  return{t,n:+n||0,title:title||d[0],desc:desc||d[1]||""};});
@@ -95,8 +100,33 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 let me=store.get("ap_me")||uid();
 try{me=sessionStorage.getItem("ap_tab")||me;sessionStorage.setItem("ap_tab",me)}catch(e){}
 store.set("ap_me",me);
-let isHost=false,code="",peer=null,hostConn=null,conns=new Map(),S=null,view=null,myName=store.get("ap_name")||"",online=false;
-const PREFIX="alkoplansza-v1-";
+let isHost=false,code="",net=null,seen=new Map(),lastHeard=0,joinStart=0,S=null,view=null,myName=store.get("ap_name")||"",online=false;
+/* darmowy publiczny serwer, przez który rozmawiają telefony */
+const BROKER=window.BROKER||"wss://broker.emqx.io:8084/mqtt", PREFIX="alkoplansza-v2/";
+/* własne karty: zapisane w tej przeglądarce */
+const KINDS={never:{name:"Never Have I Ever",start:"Nigdy przenigdy nie "},who:{name:"Wybierz kogoś, kto…",start:"Wybierz kogoś, kto "}};
+const myCards=()=>{const c=store.get("ap_cards")||{};return{never:c.never||[],who:c.who||[]}};
+const gone=()=>store.get("ap_deleted")||[];
+function cleanCard(kind,text){let t=String(text??"").trim().replace(/\s+/g," ");
+ t=t.replace(kind==="never"?/^nigdy przenigdy( nie)?[\s,.…:]*/i:/^wybierz kogoś,?\s*kto[\s,.…:]*/i,"").replace(/[.\s]+$/,"");return t.slice(0,140)}
+/* manual=true: ktoś dodaje ręcznie, więc usunięta wcześniej karta wraca */
+function saveCard(kind,text,manual){
+ const t=cleanCard(kind,text);if(!t||!KINDS[kind])return "";
+ const key=kind+"|"+t.toLowerCase();let del=gone();
+ if(del.includes(key)){if(!manual)return "";store.set("ap_deleted",del.filter(x=>x!==key))}
+ const c=myCards();
+ if(c[kind].length<500&&!c[kind].concat(CARDS[kind]).some(x=>x.toLowerCase()===t.toLowerCase())){c[kind].push(t);store.set("ap_cards",c)}
+ return t;
+}
+function removeCard(kind,t){const c=myCards();c[kind]=c[kind].filter(x=>x!==t);store.set("ap_cards",c);store.set("ap_deleted",gone().concat(kind+"|"+t.toLowerCase()))}
+function mergeCards(c){if(c&&typeof c==="object")for(const k in KINDS)if(Array.isArray(c[k]))c[k].slice(0,500).forEach(t=>typeof t==="string"&&saveCard(k,t))}
+/* talie na tę grę: karty dopisane w trakcie wejdą dopiero do następnej */
+const makePool=()=>{const c=myCards();return{never:CARDS.never.concat(c.never),who:CARDS.who.concat(c.who)}};
+function offer(kind){
+ S.pool=S.pool||makePool();let d=S.decks[kind];
+ if(!Array.isArray(d)||d.length<4||typeof d[0]!=="string")d=S.decks[kind]=S.pool[kind].slice();
+ const left=d.slice(),out=[];while(out.length<4&&left.length)out.push(left.splice(rnd(left.length),1)[0]);return out;
+}
 function newState(){return{phase:"lobby",players:[],turn:0,dir:1,die:20,step:"roll",roll:0,field:null,rules:[],decks:{},log:"",ranking:[]}}
 function draw(name){let d=S.decks[name];if(!d||!d.length){d=CARDS[name].map((_,i)=>i);S.decks[name]=d}return CARDS[name][d.splice(rnd(d.length),1)[0]]}
 const cur=()=>S.players[S.turn];
@@ -105,7 +135,7 @@ function addPlayer(id,name,local){
  const old=S.players.find(p=>p.id===id);if(old)return;
  /* powrót po utracie telefonu: to samo imię przejmuje pionek */
  const same=S.players.find(p=>p.name.toLowerCase()===name.toLowerCase());
- if(same){if(!same.local&&conns.has(same.id))return "To imię jest zajęte.";same.id=id;same.local=local;return}
+ if(same){if(same.id===me||(!same.local&&Date.now()-(seen.get(same.id)||0)<10000))return "To imię jest zajęte.";same.id=id;same.local=local;return}
  if(S.phase!=="lobby")return "Gra już trwa. Wpisz imię gracza, którym byłeś/aś.";
  if(S.players.length>=8)return "Jest już 8 osób.";
  const color=COLORS.find(c=>!S.players.some(p=>p.color===c));
@@ -117,8 +147,7 @@ function land(p,depth){
  S.field={at:p.pos,moves:[]};
  if(p.done){return}
  const F=S.field;
- if(f.t==="never")F.card="Nigdy przenigdy nie "+draw("never")+".";
- else if(f.t==="who")F.card="Wybierz kogoś, kto "+draw("who")+".";
+ if(KINDS[f.t])F.options=offer(f.t);
  else if(f.t==="charades")F.secret=draw("charades");
  else if(f.t==="five")F.card=draw("five");
  else if(f.t==="vote"){F.card=draw("vote");F.votes={}}
@@ -134,12 +163,13 @@ function nextTurn(){
 }
 function act(from,a){ /* jedyne miejsce, które zmienia grę */
  const host=from===me&&isHost;
- if(a.type==="join"){const err=addPlayer(from,a.name,false);if(err)send(from,{type:"error",msg:err})}
+ if(a.type==="cards"){mergeCards(a.cards)}
+ else if(a.type==="join"){mergeCards(a.cards);const err=addPlayer(from,a.name,false);if(err)send(from,{type:"error",msg:err})}
  else if(a.type==="addlocal"&&host){const err=addPlayer("L"+uid(),a.name,true);if(err)toast(err)}
  else if(a.type==="kick"&&host&&S.phase==="lobby")S.players=S.players.filter(p=>p.id!==a.id);
  else if(a.type==="die"&&host&&[6,12,20].includes(a.die))S.die=a.die;
- else if(a.type==="start"&&host&&S.players.length>1){S.phase="play";S.turn=0;S.step="roll"}
- else if(a.type==="again"&&host){const ps=S.players.map(p=>({...p,pos:0,done:false}));const die=S.die;S=newState();S.players=ps;S.die=die}
+ else if(a.type==="start"&&host&&S.players.length>1){S.pool=makePool();S.decks={};S.phase="play";S.turn=0;S.step="roll"}
+ else if(a.type==="again"&&host){const ps=S.players.map(p=>({...p,pos:0,done:false}));const die=S.die;S=newState();S.players=ps;S.die=die;S.pool=makePool()}
  else if(S.phase!=="play")return;
  else if(a.type==="vote"){const F=S.field;if(F&&F.votes&&!F.revealed){const voter=host&&a.as?a.as:from;
    if(S.players.some(p=>p.id===voter)&&S.players.some(p=>p.id===a.id))F.votes[voter]=a.id;
@@ -149,6 +179,12 @@ function act(from,a){ /* jedyne miejsce, które zmienia grę */
   if(a.step!==S.step||a.turn!==S.turn)return; /* podwójne kliknięcie */
   const F=S.field, f=F&&BOARD[F.at];
   if(a.type==="roll"&&S.step==="roll"){S.roll=1+rnd(S.die);p.pos=Math.min(END,p.pos+S.roll);S.log=`${p.name} wyrzuca ${S.roll}`;finish(p);land(p,0)}
+  else if((a.type==="pick"||a.type==="own")&&f&&KINDS[f.t]&&F.options){
+   let t="";
+   if(a.type==="pick"){t=F.options[a.i];if(t){const d=S.decks[f.t],j=d.indexOf(t);if(j>=0)d.splice(j,1)}}
+   else t=saveCard(f.t,a.text,true)||cleanCard(f.t,a.text);
+   if(t){F.card=KINDS[f.t].start+t+".";delete F.options}
+  }
   else if(a.type==="moveroll"&&f&&["fwd","back","backall"].includes(f.t)&&!F.used){
    const r=1+rnd(S.die);F.used=true;S.roll=r;
    if(f.t==="backall"){S.players.forEach(x=>{if(!x.done)x.pos=Math.max(0,x.pos-r)});F.card=`Wypadło ${r}. Wszyscy w tył!`}
@@ -164,57 +200,66 @@ function act(from,a){ /* jedyne miejsce, które zmienia grę */
 }
 /* ===================== SIEĆ ===================== */
 function viewFor(id){ /* każdy dostaje tylko to, co może widzieć */
- const v=JSON.parse(JSON.stringify(S));delete v.decks;const F=v.field;
+ const v=JSON.parse(JSON.stringify(S));delete v.decks;delete v.pool;const F=v.field;
  if(F){const actor=v.players[v.turn];
+  if(F.options&&actor.id!==id&&!(actor.local&&id===me)){delete F.options;F.choosing=true}
   if(F.secret&&actor.id!==id&&!(actor.local&&id===me))delete F.secret;
   if(F.votes){F.count=Object.keys(F.votes).length;F.mine=Object.keys(F.votes);if(!F.revealed)delete F.votes}}
  return v;
 }
-function send(id,msg){if(id===me){if(msg.type==="error")toast(msg.msg);return}const c=conns.get(id);if(c&&c.open)c.send(msg)}
-function publish(){store.set("ap_host",{code,S,t:Date.now(),me});conns.forEach((c,id)=>send(id,{type:"state",S:viewFor(id)}));view=viewFor(me);render()}
+const topic=x=>PREFIX+code+"/"+x;
+function post(t,msg){if(net&&net.connected)net.publish(topic(t),JSON.stringify(msg),{qos:1})}
+function send(id,msg){if(id===me){if(msg.type==="error")toast(msg.msg);return}post("p/"+id,msg)}
+function sendState(id){send(id,{type:"state",S:viewFor(id)})}
+function publish(){store.set("ap_host",{code,S,t:Date.now(),me});S.players.forEach(p=>{if(!p.local&&p.id!==me)sendState(p.id)});view=viewFor(me);render()}
 function dispatch(a){
- if(isHost){act(me,a);publish()}
- else if(hostConn&&hostConn.open)hostConn.send(a);
+ if(isHost){const before=S.players.map(p=>p.id);act(me,a);
+  if(a.type==="kick")before.filter(id=>!S.players.some(p=>p.id===id)).forEach(id=>send(id,{type:"gone"}));publish()}
+ else if(net&&net.connected)post("host",{...a,me});
  else toast("Brak połączenia. Łączę ponownie…");
 }
-function makePeer(id){const o=window.PEER_OPTS||{};return id?new Peer(id,o):new Peer(o)}
+function onHost(a){
+ if(typeof a.me!=="string"||a.me===me)return;
+ seen.set(a.me,Date.now());
+ if(a.type==="ping"){if(S.players.some(p=>p.id===a.me))sendState(a.me);else send(a.me,{type:"gone"});return}
+ act(a.me,a);publish();
+}
+function onGuest(m){
+ lastHeard=Date.now();
+ if(m.type==="state"){if(!online||JSON.stringify(m.S)!==JSON.stringify(view)){online=true;view=m.S;render()}}
+ else if(m.type==="error"){toast(m.msg);if(!view)leave()}
+ else if(m.type==="gone"){leave();toast("Nie ma Cię już w tym pokoju. Dołącz ponownie.")}
+}
+/* gość: dopóki nie dostanie stanu, prosi o dołączenie; potem co chwilę sprawdza łączność */
+function hello(){post("host",view?{type:"ping",me}:{type:"join",me,name:myName,cards:myCards()})}
+function closeNet(){if(!net)return;net.removeAllListeners();net.on("error",()=>{});net.end(true);net=null}
+function openNet(){
+ closeNet();
+ net=mqtt.connect(BROKER,{clientId:"ap_"+uid(),keepalive:20,reconnectPeriod:2000,connectTimeout:8000});
+ net.on("connect",()=>net.subscribe(topic(isHost?"host":"p/"+me),{qos:1},err=>{if(err)return;if(isHost){online=true;publish()}else{hello();render()}}));
+ net.on("message",(t,buf)=>{let m;try{m=JSON.parse(buf.toString())}catch(e){return}if(m&&typeof m==="object")(isHost?onHost:onGuest)(m)});
+ net.on("close",()=>{if(online){online=false;render()}});
+ net.on("error",()=>{});
+}
+function leave(){closeNet();code="";view=null;online=false;render()}
 function host(saved){
  isHost=true;code=saved?saved.code:Array.from({length:4},()=>"ABCDEFGHJKLMNPRSTUWXYZ"[rnd(22)]).join("");
  S=saved?saved.S:newState();
  if(!saved)addPlayer(me,myName,false);
- peer=makePeer(PREFIX+code);
- peer.on("open",()=>{online=true;render()});
- peer.on("connection",c=>{let id=null;
-  c.on("data",a=>{if(!a||typeof a!=="object")return;
-   if(a.type==="join"&&typeof a.me==="string"&&a.me!==me){id=a.me;conns.set(id,c)}
-   if(id){act(id,a);publish()}});
-  c.on("close",()=>{if(id&&conns.get(id)===c)conns.delete(id)});});
- peer.on("disconnected",()=>setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500));
- peer.on("error",e=>{if(e.type==="unavailable-id"){peer.destroy();setTimeout(()=>host({code,S}),3000)}else toast("Problem z połączeniem ("+e.type+")")});
- location.hash=code;publish();
+ location.hash=code;openNet();publish();
 }
-function join(c){
- code=c;isHost=false;location.hash=code;
- peer=makePeer();
- peer.on("open",connect);
- peer.on("disconnected",()=>setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500));
- peer.on("error",e=>{online=false;toast(e.type==="peer-unavailable"?"Nie ma takiego pokoju albo gospodarz ma zgaszony ekran.":"Problem z połączeniem ("+e.type+")");render()});
- render();
-}
-function connect(){
- if(isHost||!peer||peer.destroyed||peer.disconnected||(hostConn&&hostConn.open))return;
- if(hostConn)hostConn.close();
- hostConn=peer.connect(PREFIX+code,{reliable:true});
- hostConn.on("open",()=>{online=true;hostConn.send({type:"join",me,name:myName})});
- hostConn.on("data",m=>{if(m.type==="state"){view=m.S;store.set("ap_last",{code,t:Date.now()});render()}else if(m.type==="error"){toast(m.msg);if(!view){peer.destroy();peer=null;hostConn=null;render()}}});
- hostConn.on("close",()=>{online=false;render()});
-}
-setInterval(()=>{if(code&&!isHost)connect()},4000);
+function join(c){code=c;isHost=false;view=null;joinStart=Date.now();location.hash=code;openNet();render()}
+setInterval(()=>{
+ if(!code||isHost||!net)return;
+ hello();
+ if(view&&online&&Date.now()-lastHeard>10000){online=false;render()}
+ if(!view&&joinStart&&Date.now()-joinStart>10000){joinStart=0;toast(net.connected?"Gospodarz nie odpowiada. Sprawdź kod i czy ma otwartą grę.":"Brak połączenia z serwerem. Sprawdź internet.")}
+},3000);
 /* ===================== WIDOK ===================== */
 let toastT,lock,lastKey="",timerEnd=0;
 function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3500)}
 async function wake(){try{lock=await navigator.wakeLock.request("screen")}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){wake();if(!isHost)connect()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){wake();if(code)openNet()}});
 const dot=p=>`<span class="dot" style="background:${p.color}">${esc(p.name[0].toUpperCase())}</span>`;
 const btn=(label,a,cls="main",off)=>`<button class="${cls}" data-a="${esc(JSON.stringify(a))}" ${off?"disabled":""}>${label}</button>`;
 function home(){
@@ -223,12 +268,27 @@ function home(){
  return `<div class="box"><label for="name">Twoje imię</label><input id="name" maxlength="14" value="${esc(myName)}">
  <label for="code">Kod pokoju (jeśli dołączasz)</label><input id="code" maxlength="4" autocapitalize="characters" value="${esc(h)}">
  <button class="main" id="join">Dołącz do gry</button><button class="main" id="host" style="background:#fff">Załóż nowy pokój</button>
- ${resume?`<button class="main" id="resume">Wróć do mojego pokoju ${esc(saved.code)}</button>`:""}</div>`;
+ ${resume?`<button class="main" id="resume">Wróć do mojego pokoju ${esc(saved.code)}</button>`:""}${links()}<p class="mut">Wersja 4</p></div>`;
+}
+let screen="",kind="never",pv="list";
+const links=()=>`<button class="main plain" data-go="cards">✍️ Moje karty</button><button class="main plain" data-go="preview">🗺️ Podgląd planszy</button>`;
+function cardsHtml(){
+ const c=myCards()[kind];
+ return `<button class="main plain" data-go="">← Wróć</button><div class="row">${Object.keys(KINDS).map(k=>`<button data-kind="${k}" style="flex:1;${k===kind?"background:"+C[k]:""}">${esc(KINDS[k].name)}</button>`).join("")}</div>
+ <div class="box"><label for="newcard">${esc(KINDS[kind].start.trim())}…</label><input id="newcard" maxlength="140" placeholder="Dokończ zdanie"><button class="main" id="addcard">Dodaj kartę</button></div>
+ <div class="box"><b>Twoje karty (${c.length})</b>${c.length?c.map((t,i)=>`<div class="row item"><span>${esc(t)}</span><button data-del="${i}" aria-label="Usuń kartę">✕</button></div>`).reverse().join(""):`<p class="mut">Jeszcze żadnej. Dodaj pierwszą powyżej.</p>`}</div>
+ <details class="box"><summary>Karty wbudowane (${CARDS[kind].length})</summary><ul>${CARDS[kind].map(t=>`<li>${esc(t)}</li>`).join("")}</ul></details>`;
+}
+function previewHtml(){
+ return `<button class="main plain" data-go="">← Wróć</button><div class="row">${[["list","Lista pól"],["map","Mapa"]].map(([k,n])=>`<button data-pv="${k}" style="flex:1;${k===pv?"background:var(--yellow)":""}">${n}</button>`).join("")}</div>
+ <p class="mut">${BOARD.length} pól, od STARTU do METY.</p>${pv==="map"?"":`<div class="box">${BOARD.map((f,i)=>`<div class="row item"><span class="chip" style="background:${C[f.t]||"#fff"}">${E[f.t]||"⭐"}</span><span><b>${i+1}. ${esc(f.title)}</b><br><span class="mut">${esc(f.desc)}</span></span></div>`).join("")}</div>`}`;
 }
 function fieldHtml(v,p,mine){
  const F=v.field,f=BOARD[F.at],ctx={turn:v.turn,step:v.step};
  let h=`<div class="box" style="background:${C[f.t]||"#fff"}"><div class="roll">${E[f.t]||"⭐"}</div><div class="ftitle">${esc(f.title)}</div><p style="text-align:center">${esc(f.desc)}</p>`;
  if(F.card)h+=`<div class="card" style="background:#fff">${esc(F.card)}</div>`;
+ if(F.choosing)h+=`<p class="mut" style="text-align:center">${esc(p.name)} wybiera kartę…</p>`;
+ if(F.options&&mine)h+=`<p><b>Wybierz kartę</b> (${esc(KINDS[f.t].start.trim())}…)</p>`+F.options.map((t,i)=>btn(esc(t),{type:"pick",i,...ctx},"choice")).join("")+`<input id="own" maxlength="140" aria-label="Własna karta" placeholder="Albo napisz własną…"><button class="main" id="saveown">Zagraj moją kartę</button>`;
  if(F.secret)h+=`<div class="card" style="background:#fff">Twoje hasło: ${esc(F.secret)}</div>`;
  if(F.votes||F.count!==undefined){
   if(F.revealed){const n={};Object.values(F.votes).forEach(id=>n[id]=(n[id]||0)+1);
@@ -242,7 +302,7 @@ function fieldHtml(v,p,mine){
   if(["fwd","back","backall"].includes(f.t)&&!F.used)h+=btn("🎲 Rzuć kostką",{type:"moveroll",...ctx});
   else if(f.t==="swap"&&!F.used&&v.players.some(x=>!x.done&&x.id!==p.id))h+=`<div class="row">${v.players.filter(x=>!x.done&&x.id!==p.id).map(x=>btn(dot(x)+" "+esc(x.name),{type:"swap",id:x.id,...ctx},"")).join("")}</div>`;
   else if(f.t==="rule"&&!F.used)h+=`<input id="rule" maxlength="100" placeholder="Wpisz zasadę"><button class="main" id="saverule">Zapisz zasadę</button>`;
-  else if(!F.votes||F.revealed)h+=btn(f.t==="again"&&!p.done?"Zrobione, rzucam dalej":"Zrobione, następna osoba",{type:"done",...ctx});
+  else if(!F.options&&(!F.votes||F.revealed))h+=btn(f.t==="again"&&!p.done?"Zrobione, rzucam dalej":"Zrobione, następna osoba",{type:"done",...ctx});
  }
  return h+"</div>";
 }
@@ -250,14 +310,16 @@ function render(){
  const v=view,app=$("#app"),key=v?`${v.phase}/${v.turn}/${v.step}/${v.field&&v.field.at}`:"";
  /* nie kasuj wpisywanego tekstu */
  const typed={};app.querySelectorAll("input").forEach(i=>typed[i.id]=i.value);const focus=document.activeElement&&document.activeElement.id;
- if(key!==lastKey){delete typed.rule;timerEnd=0;if(lastKey&&v&&navigator.vibrate&&v.phase==="play"&&v.players[v.turn].id===me)navigator.vibrate(200);lastKey=key}
- $("#boardwrap").hidden=!v||v.phase==="lobby";
- if(!v){app.innerHTML=peer?`<div class="box">Łączę z pokojem ${esc(code)}…<button class="main" id="leave">Anuluj</button></div>`:home()}
+ if(key!==lastKey){delete typed.rule;delete typed.own;delete typed.newcard;timerEnd=0;if(lastKey&&v&&navigator.vibrate&&v.phase==="play"&&v.players[v.turn].id===me)navigator.vibrate(200);lastKey=key}
+ if(v&&v.phase!=="lobby")screen="";
+ $("#boardwrap").hidden=screen?!(screen==="preview"&&pv==="map"):(!v||v.phase==="lobby");
+ if(screen){app.innerHTML=screen==="cards"?cardsHtml():previewHtml();if(screen==="preview")drawBoard({players:[],phase:"",turn:0})}
+ else if(!v){app.innerHTML=net?`<div class="box">Łączę z pokojem ${esc(code)}…<button class="main" id="leave">Anuluj</button></div>`:home()}
  else if(v.phase==="lobby"){
   app.innerHTML=`<div class="box"><div class="mut">Kod pokoju</div><div class="code">${esc(code)}</div>${isHost?`<button class="main" id="copy" ${online?"":"disabled"}>${online?"Kopiuj link dla znajomych":"Łączę…"}</button>`:""}</div>
   <div class="box"><b>Gracze ${v.players.length}/8</b>${v.players.map(p=>`<div class="row" style="margin-top:8px">${dot(p)} <span style="flex:1">${esc(p.name)}${p.local?" (bez telefonu)":""}</span>${isHost&&p.id!==me?btn("Usuń",{type:"kick",id:p.id},""):""}</div>`).join("")}</div>
   ${isHost?`<div class="box"><label for="die">Kostka</label> <select id="die">${[6,12,20].map(d=>`<option value="${d}" ${d===v.die?"selected":""}>K${d}</option>`).join("")}</select>
-  <input id="local" maxlength="14" placeholder="Gracz bez telefonu"><button id="addlocal">Dodaj</button>${btn("Zaczynamy!",{type:"start"},"main",v.players.length<2)}</div>`:"<p>Czekamy, aż gospodarz zacznie grę.</p>"}`;
+  <input id="local" maxlength="14" placeholder="Gracz bez telefonu"><button id="addlocal">Dodaj</button>${btn("Zaczynamy!",{type:"start"},"main",v.players.length<2)}</div>`:"<p>Czekamy, aż gospodarz zacznie grę.</p>"}${links()}`;
  }else{
   let h="";
   if(v.phase==="end")h=`<div class="box"><div class="ftitle">🏁 Wszyscy na mecie!</div><ol>${v.ranking.map(n=>`<li>${esc(n)}</li>`).join("")}</ol>${isHost?btn("Zagraj jeszcze raz",{type:"again"}):""}</div>`;
@@ -291,11 +353,18 @@ function drawBoard(v){
 document.addEventListener("click",e=>{
  const t=e.target.closest("button");if(!t)return;wake();
  if(t.dataset.a)return dispatch(JSON.parse(t.dataset.a));
+ if(t.dataset.go!==undefined){screen=t.dataset.go;render();scrollTo(0,0);return}
+ if(t.dataset.pv){pv=t.dataset.pv;return render()}
+ if(t.dataset.kind){kind=t.dataset.kind;$("#newcard").value="";return render()}
+ if(t.dataset.del){removeCard(kind,myCards()[kind][+t.dataset.del]);return render()}
+ if(t.id==="addcard"){const x=$("#newcard").value;if(!cleanCard(kind,x))return toast("Najpierw wpisz treść.");saveCard(kind,x,true);$("#newcard").value="";render();
+  if(!isHost&&view)post("host",{type:"cards",me,cards:myCards()});return toast("Dodano kartę")}
+ if(t.id==="saveown"){const x=$("#own").value;if(!x.trim())return toast("Najpierw wpisz treść.");return dispatch({type:"own",text:x,turn:view.turn,step:view.step})}
  if(t.dataset.cell){const i=+t.dataset.cell,f=BOARD[i];$("#cellinfo").textContent=`Pole ${i+1}: ${f.title}. ${f.desc}`;return}
  if(t.id==="host"||t.id==="join"){myName=$("#name").value.trim();if(!myName)return toast("Wpisz imię.");store.set("ap_name",myName);
   if(t.id==="host")host();else{const c=$("#code").value.trim().toUpperCase();if(c.length!==4)return toast("Kod ma 4 litery.");join(c)}}
  else if(t.id==="resume")host(store.get("ap_host"));
- else if(t.id==="leave"){peer&&peer.destroy();peer=null;code="";hostConn=null;render()}
+ else if(t.id==="leave")leave();
  else if(t.id==="copy"){const u=location.href.split("#")[0]+"#"+code;navigator.clipboard?.writeText(u).then(()=>toast("Skopiowano link"),()=>toast(u))||toast(u)}
  else if(t.id==="addlocal"){const n=$("#local").value;$("#local").value="";dispatch({type:"addlocal",name:n})}
  else if(t.id==="saverule")dispatch({type:"rule",text:$("#rule").value,turn:view.turn,step:view.step});
@@ -305,7 +374,7 @@ document.addEventListener("change",e=>{if(e.target.id==="die")dispatch({type:"di
 setInterval(()=>{const t=$("#timer");if(!t||!timerEnd)return;const s=Math.ceil((timerEnd-Date.now())/1000);
  if(s>0)t.textContent="⏱ "+s;else{t.textContent="Czas minął!";timerEnd=0;navigator.vibrate&&navigator.vibrate(400)}},200);
 $("#logo").innerHTML=[..."ALKO PLANSZA"].map(c=>c===" "?" ":`<span>${c}</span>`).join("");
-if(typeof Peer==="undefined")$("#app").textContent="Nie udało się załadować gry. Sprawdź internet i odśwież.";else render();
+if(typeof mqtt==="undefined")$("#app").textContent="Nie udało się załadować gry. Sprawdź internet i odśwież.";else render();
 </script>
 </body>
 </html>
